@@ -3,8 +3,8 @@
 **Commit this file, with its hash and date, before running any analysis script beyond `00_verify_reproduction.py`.**
 Do not edit it afterwards. Changes go in an `## Amendments` section at the bottom, dated, with the reason.
 
-- Preregistered on: _(fill in the date you commit this)_
-- Model revision under test: _(fill in the exact `google/cellgemma-e4b` commit SHA)_
+- Preregistered on: 2026-12-10
+- Model revision under test: `6212145e0131d3744171739ea5232afc6aaa7c76` (`google/cellgemma-e4b`)
 - Author: Idris Kulubi
 
 ---
@@ -40,6 +40,12 @@ Stage 1 weights are frozen in every arm in which it runs. No fine-tuning of Stag
 | B   | frozen  | recomputed on African cohort | shipped (Western) |
 | B0  | not run | recomputed on African cohort | shipped (Western) |
 | C   | frozen  | recomputed on African cohort | retrained on African cohort |
+
+**Note on Arm B prompt coupling:** Because CellGemma's mean-shift prior enters *both* the Stage 1
+prompt (`Mean Global prediction:`) and the Stage 2 decoder baseline (`max(0, control + mean_delta)`),
+swapping the prior in Arm B changes Stage 1's input as well as the Stage 2 reconstruction. Arm B
+therefore uses fresh Stage 1 generations built from the fold-isolated African prior rather than
+reusing Arm A's cached Stage 1 outputs.
 
 ## 4. Metrics
 
@@ -90,6 +96,17 @@ calibration effect.
 - Cohorts that differ from their comparison cohort in **both** ancestry and sequencing platform are
   not used for the primary contrasts. Platform is a known source of decoder miscalibration and
   would confound the result. Such comparisons, if reported at all, are labelled exploratory.
+
+**Verified cohorts and roles:**
+
+| Cohort | Accession / Source | Platform | Donors | Role |
+|--------|--------------------|----------|--------|------|
+| Burkina Faso Malaria PBMCs (`PMC11947175`) | GEO `GSE273781` (Batch 1), `GSE273785` (Batch 2); Zenodo `10.5281/zenodo.14719257` | 10x Chromium 3' | 126 | Primary African cohort |
+| OneK1K European PBMCs | CZ CELLxGENE `dde06e0f-ab3b-46be-96a2-a8082383c4a1` | 10x Chromium 3' | 982 | Primary Western baseline (`01_baseline_audit.py`) |
+| Dong PBMC Cytokine Screen | Dryad `10.5061/dryad.4xgxd25g1` (CellGemma `dong` decoder) | 10x Chromium | 3 | Primary platform-matched Western decoder |
+| Parse 10M PBMC Cytokine Screen | Figshare `10.6084/m9.figshare.28589774` / HF `slaf-project/Parse-10M` (`parse` decoder) | Parse Evercode | 12 | Exploratory (platform confound vs. 10x) |
+| Ethiopia HIV / Leishmania PBMCs | CZ CELLxGENE `126afc71-47fb-4e9d-8aaf-9d9f61e0ac77` | 10x Chromium 5' | 2 / group | Exploratory (< 20 donors/condition) |
+| South Africa FRESH Acute HIV | Broad Single Cell Portal / controlled-access dbGaP/EGA | Seq-Well | 4 | Exploratory (platform confound & < 20 donors) |
 
 ## 9. Decision rules
 

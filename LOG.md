@@ -13,6 +13,80 @@ log and the first thing people omit.
 
 ---
 
+## 2026-12-09 — Gate 0 CPU stages pass (prompt, tokenizer, decoder)
+
+**Goal.** Run `scripts/00_verify_reproduction.py --stages prompt,tokenizer,decoder`.
+
+**Done.** All three passed at revision `6212145e0131d3744171739ea5232afc6aaa7c76`. Records with
+hashes are in `results/gate0/{prompt,tokenizer,decoder}.json` (gitignored; rerun to regenerate).
+Env: Python 3.13.5, numpy 2.5.5, scipy 1.18.1, torch 2.15.0+cpu, tokenizers 0.23.3,
+huggingface_hub 2.6.0, safetensors 0.8.0.
+
+- **prompt:** both card examples (Panobinostat/`tahoe`, MYC knockdown/`k562`, cell 0) are
+  byte-identical to the card's reference code. SHA-256 `44f8f620…` and `ba54e1dd…`. Both validate.
+  `controls_sample.json` covers exactly `k562` and `tahoe`, which confirms the config assumption.
+- **tokenizer:** 4,128 and 4,484 tokens with the turn wrapper; first token is `<bos>`; all 1,000
+  Source genes in each are single tokens. Leaves ~12K tokens for an 8,192-token generation.
+- **decoder:** both decoders have `input_dim = 12`, `hidden_dims = [32, 32, 32]`. An empty Stage 1
+  output reconstructs the baseline exactly (the prior-only arms are well defined). Synthetic
+  10-gene output changes exactly 10 genes; output finite and non-negative.
+
+**Broke.** `pip install torch safetensors --index-url <pytorch cpu>` fails because the PyTorch index
+has no safetensors. Install them separately.
+
+**Learned.**
+- The decoders are tiny: three hidden layers of 32. Retraining one for Arm C is cheap on CPU.
+- Source and Mean Global lists share 959/1000 (tahoe) and 961/1000 (k562) genes. The prior mostly
+  re-orders genes rather than swapping them in. Whether an African prior changes the list *order*
+  enough to move Stage 1 is an empirical question for the baseline audit. Observation only, one
+  cell per dataset — not a finding.
+
+**Not done.** The `generate` stage (needs a CUDA GPU and the 8B model). Gate 0 is not passed until it is.
+
+**Next.** Run `--stages generate` on Kaggle/Colab, then fill in PREREGISTRATION.md (with the Arm B
+note from the previous entry) and commit it.
+
+---
+
+## 2026-12-09 — Environment, model card read, Gate 0 written (not yet run)
+
+**Goal.** Get tests running, read the model card against the scaffold, and write Gate 0.
+
+**Done.**
+- Local env: `.venv` on Python 3.13 (no conda on this laptop; `environment.yml` still says 3.11).
+  CPU deps only: numpy, scipy, pandas, pyarrow, pytest, huggingface_hub. No torch yet.
+  `pyproject.toml` licence changed to an SPDX string to silence a setuptools deprecation.
+- Pinned `config.MODEL_REVISION = 6212145e0131d3744171739ea5232afc6aaa7c76` (Hub head on
+  2026-12-09; model not gated). The card was read at that revision.
+- `prompts.py`: preamble, section layout, `Target:` line and Gemma 4 turn wrapper copied from the card.
+- `decoder.py`: `ExpressionDecoder`, `load_decoder`, `parse_genes`, `reconstruct` adapted from the
+  card, with every download pinned to the revision. `decoder_io.py` holds the torch-free Hub access.
+- `scripts/00_verify_reproduction.py`: four stages (prompt, tokenizer, decoder, generate). The card
+  prints no finished prompt, so each example is built twice — with our code and with a verbatim copy
+  of the card's functions — and must be byte-identical. Writes hashes to `results/gate0/`.
+- `tests/test_prompts.py`: offline byte-identity tests against the card reference. 34 tests pass.
+
+**Learned — the scaffold was wrong in four places.**
+1. `Mean Global prediction:` is **not** the prior ranked by |shift|. It is the top-1,000 genes of
+   `max(0, control + mean_delta)`, ranked by expression. `preprocess.ranked_genes_from_prior` did the
+   former and has been removed. Every Arm B prompt would have been malformed.
+2. The prompt has blank lines between sections and ends with `Target: `. The scaffold's builder had
+   neither.
+3. The decoder's second input is the mean-shift **baseline** at each listed gene, not raw control
+   expression, despite the argument name. Unlisted genes keep the baseline, so an empty Stage 1
+   output reconstructs the baseline exactly — which is what A0/B0 are.
+4. Nadig/Replogle ships as four decoders (`hepg2`, `jurkat`, `k562`, `rpe1`), not `nadig/replogle`.
+
+**Implication for the design.** Because the prior enters through the *prompt* (as a ranked list)
+and through the *decoder baseline*, Arm B changes Stage 1's input as well as the reconstruction.
+B vs A is not a pure "prior swap at Stage 2"; it needs fresh Stage 1 generations. Note this before
+the preregistration is committed.
+
+**Next.** Run Gate 0 stages `prompt,tokenizer` (≈140 MB of Hub JSON/tokenizer, CPU), then install
+CPU torch and run `decoder`. `generate` runs on a GPU box.
+
+---
+
 ## 2026-12-__ — Project set up
 
 **Goal.** Scaffold the repository, write the preregistration, decide the design.

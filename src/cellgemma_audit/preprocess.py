@@ -16,7 +16,9 @@ from typing import Sequence
 
 import numpy as np
 
-__all__ = ["cell_sentence", "pseudobulk", "ranked_genes_from_prior", "donor_counts"]
+# The Mean Global line is NOT a ranking of the prior by |shift|. Per the card it is
+# top_genes(max(0, control + mean_delta)) — see prompts.mean_shift_baseline.
+__all__ = ["cell_sentence", "pseudobulk", "donor_counts"]
 
 
 def cell_sentence(
@@ -24,17 +26,16 @@ def cell_sentence(
 ) -> list[str]:
     """Rank a single normalised expression vector into a cell sentence, highest first.
 
+    Only genes with expression > 0 are listed, as the card specifies. This delegates to
+    `prompts.top_genes` so there is exactly one ranking implementation in the project.
+
     `expression` must already be pseudobulked, protein-coding-subset, library-size normalised
     and log1p transformed. This function does not do any of that — it only ranks, so that the
     normalisation decisions stay visible in your pipeline rather than hidden in here.
     """
-    expression = np.asarray(expression, dtype=float)
-    gene_names = list(gene_names)
-    if expression.shape[0] != len(gene_names):
-        raise ValueError(f"{expression.shape[0]} values vs {len(gene_names)} gene names")
-    n_top = min(n_top, expression.size)
-    order = np.argsort(expression)[::-1][:n_top]
-    return [gene_names[i] for i in order]
+    from .prompts import top_genes
+
+    return top_genes(expression, gene_names, k=n_top)
 
 
 def pseudobulk(counts: np.ndarray, groups: Sequence) -> tuple[np.ndarray, list]:
@@ -55,23 +56,6 @@ def pseudobulk(counts: np.ndarray, groups: Sequence) -> tuple[np.ndarray, list]:
     for i, lab in enumerate(labels):
         out[i] = counts[groups == lab].sum(axis=0)
     return out, labels
-
-
-def ranked_genes_from_prior(
-    mean_deltas: dict[str, float], n_top: int | None = None
-) -> list[str]:
-    """Rank a mean-shift prior into the gene list the prompt's Mean Global section needs.
-
-    Ranks by absolute shift, largest first, so both strong up- and down-shifts appear.
-
-    TODO(verify): confirm against the model card whether the Mean Global section expects
-    signed-ranked genes, magnitude-ranked genes, or sign-prefixed tokens. Getting this wrong
-    produces a prompt that looks right and is not — check it in 00_verify_reproduction.py.
-    """
-    items = sorted(mean_deltas.items(), key=lambda kv: abs(kv[1]), reverse=True)
-    if n_top is not None:
-        items = items[:n_top]
-    return [gene for gene, _ in items]
 
 
 def donor_counts(donors: Sequence, conditions: Sequence) -> dict[tuple, int]:
