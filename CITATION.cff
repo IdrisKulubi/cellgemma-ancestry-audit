@@ -1,0 +1,18 @@
+cff-version: 1.2.0
+title: "cellgemma-ancestry-audit"
+message: "If you use this work, please cite it."
+type: software
+authors:
+  - family-names: Kulubi
+    given-names: Idris
+repository-code: "https://github.com/YOURUSERNAME/cellgemma-ancestry-audit"
+abstract: >-
+  A preregistered audit of Google's CellGemma asking whether the model adds predictive
+  signal over its own mean-shift prior, and whether the answer depends on donor ancestry.
+keywords:
+  - single-cell
+  - perturbation prediction
+  - model evaluation
+  - ancestry bias
+  - CellGemma
+license: MIT
