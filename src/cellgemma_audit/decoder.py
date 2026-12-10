@@ -180,22 +180,105 @@ def reconstruct(
 
 
 def train_decoder(
-    features,
-    targets,
-    control_expression,
+    features: np.ndarray,
+    targets: np.ndarray,
+    control_expression: np.ndarray,
     *,
     hidden_dims: list[int],
+    run_ids: np.ndarray | None = None,
     loss: str = "huber",
+    cosine_weight: float = 0.1,
+    top_k_cosine: int = 200,
+    lr: float = 1e-3,
+    weight_decay: float = 1e-4,
+    batch_size: int = 2048,
     epochs: int = 200,
     seed: int = config.SEED,
-):
+) -> tuple[ExpressionDecoder, dict[str, Any]]:
     """Train one Arm-C decoder on a single fold.
 
-    Runs in seconds to minutes on CPU, because Stage 1 outputs are cached before this point.
-    Call it strictly inside a fold: `splits.check_no_donor_leak(fold)` first.
+    Runs in seconds on CPU, because Stage 1 outputs are cached before this point and the shipped
+    architecture is tiny (e.g. hidden_dims=[32, 32, 32]). Call strictly inside a fold after
+    `splits.check_no_donor_leak(fold)`.
 
-    Targets are observed residuals: observed minus the fold's own mean-shift baseline.
-    An auxiliary cosine-similarity term over the top-200 DEGs is in the preregistration;
-    if you drop it, record that in LOG.md as a deviation.
+    Targets are observed residuals: `observed - baseline` at each listed gene. When `run_ids` is
+    provided and `cosine_weight > 0`, adds an auxiliary `1 - cosine_similarity` term over the
+    top-`top_k_cosine` observed DEGs per run (matching the preregistered recipe).
     """
-    raise NotImplementedError("Arm C. Not needed until Gate 0 and the baseline audit pass.")
+    feats_np = np.asarray(features, dtype=np.float32)
+    targs_np = np.asarray(targets, dtype=np.float32).reshape(-1)
+    ctrl_np = np.asarray(control_expression, dtype=np.float32).reshape(-1)
+    if feats_np.ndim != 2 or feats_np.shape[0] != targs_np.shape[0] or feats_np.shape[0] != ctrl_np.shape[0]:
+        raise ValueError("features, targets, and control_expression must align on axis 0")
+    if feats_np.shape[0] < 2:
+        raise ValueError("need at least 2 training gene entries for BatchNorm1d")
+    if loss not in ("huber", "mse"):
+        raise ValueError(f"unsupported loss {loss!r}; expected 'huber' or 'mse'")
+
+    torch.manual_seed(seed)
+    rng = np.random.default_rng(seed)
+
+    model = build_decoder(feats_np.shape[1], hidden_dims)
+    model.train()
+    opt = torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=weight_decay)
+    criterion = nn.HuberLoss() if loss == "huber" else nn.MSELoss()
+
+    x_all = torch.from_numpy(feats_np)
+    y_all = torch.from_numpy(targs_np)
+    c_all = torch.from_numpy(ctrl_np)
+    n = feats_np.shape[0]
+
+    # Pre-index per-run top-k DEG positions for fast auxiliary cosine loss.
+    run_top_indices: list[torch.Tensor] = []
+    if run_ids is not None and cosine_weight > 0.0:
+        rids = np.asarray(run_ids)
+        for rid in np.unique(rids):
+            pos = np.flatnonzero(rids == rid)
+            if pos.size < 2:
+                continue
+            if pos.size > top_k_cosine:
+                top_local = np.argsort(np.abs(targs_np[pos]))[-top_k_cosine:]
+                pos = pos[top_local]
+            run_top_indices.append(torch.from_numpy(pos.astype(np.int64)))
+
+    final_loss = float("nan")
+    for _ in range(epochs):
+        if run_top_indices:
+            # Full-batch update when computing per-run cosine loss so each run is intact.
+            opt.zero_grad()
+            pred = model(x_all, c_all).reshape(-1)
+            main_loss = criterion(pred, y_all)
+            cos_terms = [
+                1.0 - nn.functional.cosine_similarity(pred[idx].unsqueeze(0), y_all[idx].unsqueeze(0)).squeeze()
+                for idx in run_top_indices
+            ]
+            total_loss = main_loss + cosine_weight * torch.stack(cos_terms).mean()
+            total_loss.backward()
+            opt.step()
+            final_loss = float(total_loss.item())
+        else:
+            perm = rng.permutation(n)
+            epoch_losses = []
+            for start in range(0, n, batch_size):
+                b = perm[start : start + batch_size]
+                if b.size < 2:
+                    continue
+                opt.zero_grad()
+                pred = model(x_all[b], c_all[b]).reshape(-1)
+                step_loss = criterion(pred, y_all[b])
+                step_loss.backward()
+                opt.step()
+                epoch_losses.append(float(step_loss.item()))
+            if epoch_losses:
+                final_loss = float(np.mean(epoch_losses))
+
+    model.eval()
+    history = {
+        "loss": loss,
+        "cosine_weight": cosine_weight if run_top_indices else 0.0,
+        "n_runs_cosine": len(run_top_indices),
+        "n_samples": int(n),
+        "epochs": epochs,
+        "final_loss": final_loss,
+    }
+    return model, history

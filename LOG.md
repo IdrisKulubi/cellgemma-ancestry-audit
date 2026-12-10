@@ -13,6 +13,30 @@ log and the first thing people omit.
 
 ---
 
+## 2026-12-10 — Work Package 1 (`01_baseline_audit.py`) completed: F001
+
+**Goal.** Download Burkina Faso (`GSE273781`/`GSE273785` + Zenodo `14719257`), OneK1K (`dde06e0f-ab3b-46be-96a2-a8082383c4a1`), and MSigDB Hallmark (`h.all.v2024.1.Hs.symbols.gmt`), build `data/burkina/burkina_pbmc.h5ad`, and run `scripts/01_baseline_audit.py`.
+
+**Done.**
+- Built `scripts/download_cohorts.py` (stdlib `urllib.request`, HTTP `Range` resume, retries, SHA-256 `MANIFEST.json`), `src/cellgemma_audit/baseline.py`, `scripts/build_burkina_h5ad.py`, `scripts/01_baseline_audit.py` (backed-mode sparse chunk streaming via indicator matrix multiply), `decoder.train_decoder()`, `scripts/02_generate_stage1.py`, `scripts/03_run_arms.py`, and `scripts/04_report.py`. All 52 unit tests pass (`pytest -q`).
+- Assembled `data/burkina/burkina_pbmc.h5ad` (`64,922 cells × 33,694 genes`, 126 donors, 31 pools; 100.0% exact barcode match between GEO tarballs and Zenodo `Harmony_0.8_40Dims_common_cluster_assignments_Filtered_0.7.csv` + `results_Final_all_Pools_Assignment.txt`).
+- Downloaded `data/onek1k/onek1k_3faad104-2ab8-4434-816d-474d8d2641db.h5ad` (`1,248,980 cells × 35,528 genes`, 981 donors, raw integer UMI counts in `.X`, Azimuth L2 labels in `predicted.celltype.l2`).
+- Ran `scripts/01_baseline_audit.py` across 20,701 shared genes (63,422 Burkina Faso + 1,196,362 OneK1K mapped cells). All 8 canonical PBMC lineages passed `>= 20` donors (`0` dropped). Recorded results in `findings/F001_baseline_divergence.md` and `results/baseline_audit/`.
+
+**Broke.**
+- Initial `download_cohorts.py` imported `httpx` (missing in `.venv`) and lacked HTTP `Range` resume (timed out at 68% on the 4.43 GB OneK1K file). Fixed by switching to stdlib `urllib.request` with `Range` resume and streaming SHA-256.
+- Initial `01_baseline_audit.py` used `np.add.at` on sparse chunks, which was ~30× too slow on 1.25M cells. Replaced with sparse indicator matrix multiplication (`ind @ sub`).
+- Caught a subtle Cell Ontology regex bug: `"CD14-low, CD16-positive monocyte"` would match `CD14_Mono` if `CD14` is checked before `CD16`. Fixed precedence in `baseline.py` and used `predicted.celltype.l2` on OneK1K for 1-to-1 Azimuth L2 alignment.
+
+**Learned.**
+- Strongest `Source:` top-1,000 divergence occurs in myeloid and innate cells (`CD14_Mono` donor Jaccard = 0.535, `DC` = 0.451, `gdT` = 0.520) vs. adaptive lymphocytes (`CD4_T` = 0.694, `CD8_T` = 0.669).
+- `CD14_Mono` shows massive `TNFA_SIGNALING_VIA_NFKB` (+0.543) and `INTERFERON_GAMMA_RESPONSE` (+0.223) elevation paired with `OXIDATIVE_PHOSPHORYLATION` suppression (−0.090) — a genuine myeloid inflammatory metabolic shift, not a uniform scaling artifact.
+- Donor-level `Infection` (`Inf`/`NI`) and `Ethnicity` (`Fulani`/`Mossi`) metadata are in the paper's supplementary tables / Google Drive (`Seurat_filtered_126.RDS`), not in the Zenodo CSVs; attaching that table is the next step for uninfected-only sensitivity checks and for defining natural malaria perturbation pairs (`NI` → `Inf`) in Work Package 2.
+
+**Next.** Commit Work Package 1 + `findings/F001_baseline_divergence.md`, obtain the 126-donor `Infection`/`Ethnicity` metadata table for Burkina Faso (and optionally download `dong` `Integrated_raw.h5ad`), then run prior-only arms `A0`/`B0` and prepare the Kaggle GPU notebook for `02_generate_stage1.py`.
+
+---
+
 ## 2026-12-10 — Gate 0 PASSED (GPU `generate` stage on Kaggle T4 x2)
 
 **Goal.** Run `scripts/00_verify_reproduction.py --stages generate` on a CUDA GPU via `notebooks/gate0_kaggle_generate.ipynb` to complete Gate 0.
