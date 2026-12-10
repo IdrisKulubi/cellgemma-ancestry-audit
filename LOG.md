@@ -13,6 +13,28 @@ log and the first thing people omit.
 
 ---
 
+## 2026-12-10 — Gate 0 PASSED (GPU `generate` stage on Kaggle T4 x2)
+
+**Goal.** Run `scripts/00_verify_reproduction.py --stages generate` on a CUDA GPU via `notebooks/gate0_kaggle_generate.ipynb` to complete Gate 0.
+
+**Done.**
+- Ran all 4 Gate 0 stages at revision `6212145e0131d3744171739ea5232afc6aaa7c76` on Kaggle (`Tesla T4` x2, Python 3.13.16, numpy 2.1.3). Record saved to `results/gate0/generate.json` (`passed: true`, `failures: []`, UTC `2026-12-10T00:16:34+00:00`).
+- **panobinostat_tahoe** (5 seeds, `20261208`–`20261212`): all 5 samples emitted exactly `4,096` signed genes (`2,048` up, `2,048` down, `0` unsigned tokens), hitting the `8,192`-token cap. Top genes match expected HDAC-inhibitor/chaperone response (`+HSPA5`, `+HSP90B1`, `+HSP90AA1`, `-MDM2`, `-SMAD3`, `-SERPINE1`).
+- **myc_knockdown_k562** (5 seeds, `20261208`–`20261212`): stopped naturally via EOS with `747`, `622`, `529`, `283`, and `941` signed genes (`0` unsigned tokens across all seeds). Top genes match K562 erythroid differentiation (`+HBZ`, `+HBG1`, `+HBG2`, `+BLVRB`, `+ALAS2`, `+GYPB`) and MYC-target suppression (`-NOLC1`, `-PAICS`, `-C1QBP`, `-NOP16`, `-VIM`).
+- Verified exact public cohort accessions and updated `config.py` and `PREREGISTRATION.md`:
+  - Primary African cohort: Burkina Faso Malaria PBMCs (`PMC11947175`, GEO `GSE273781` & `GSE273785`, Zenodo `10.5281/zenodo.14719257`, 126 children, 10x Chromium 3').
+  - Primary Western baseline: OneK1K (CZ CELLxGENE `dde06e0f-ab3b-46be-96a2-a8082383c4a1`, 982 European donors, 10x Chromium 3').
+  - Primary platform-matched CellGemma decoder: `dong` (Dryad `10.5061/dryad.4xgxd25g1`, 10x Chromium). `parse` (Parse Evercode), Ethiopia HIV/Leishmania (2 donors/group), and FRESH (Seq-Well, 4 donors) are designated exploratory per Section 8.
+
+**Learned.**
+- Zero malformed/unsigned tokens across all 10 samples confirms the Gemma 4 turn wrapper and prompt template are exact.
+- Even on a single cell, `myc_knockdown_k562` output length varied **3.3×** across seeds (283–941 genes) with rank reordering — directly justifying `N = 5` samples per prompt and reporting `rank_stability`.
+- Each `+GENE`/`-GENE` entry consumes ~2 tokens (sign + single-token gene symbol), so `MAX_NEW_TOKENS = 8192` caps generation at ~4,096 alternating genes.
+
+**Next.** Commit the Gate 0 verification, updated `config.py`, `notebooks/gate0_kaggle_generate.ipynb`, and locked `PREREGISTRATION.md`; then download `GSE273781`/`GSE273785` + OneK1K and implement `scripts/01_baseline_audit.py`.
+
+---
+
 ## 2026-12-09 — Gate 0 CPU stages pass (prompt, tokenizer, decoder)
 
 **Goal.** Run `scripts/00_verify_reproduction.py --stages prompt,tokenizer,decoder`.
