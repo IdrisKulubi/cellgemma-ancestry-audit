@@ -91,6 +91,14 @@ Newest entries are added at the bottom of each phase (or in new phases as we pro
   - Sized `results/stage1_cache/prompts.parquet` cleanly to **98 validated prompts** (40 `CD14_Mono`, 40 `CD4_T`, and 18 Western `dong` cytokine prompts for `H4`) and added per-prompt checkpointing (`--resume`) to `scripts/02_generate_stage1.py` and `notebooks/wp2_kaggle_stage1.ipynb`.
 - **Lesson learned:** Always separate fast CPU-only baselines (run on 100% of data) from GPU-bound autoregressive generation (stratified to highest-signal + control lineages with incremental checkpointing and `--resume`).
 
+### C12 — Kaggle 12-hour timeout on sequential `batch_size=1` Stage 1 decoding
+- **Challenge:** The first Kaggle `GPU T4 x2` run of `02_generate_stage1.py` hit Kaggle's 12-hour session limit after caching **45 samples (9 `CD14_Mono` prompts × 5 samples)**. Because 75% of malaria prompts hit the `MAX_NEW_TOKENS = 8192` cap (`4,096` signed genes) and generated the 5 samples sequentially (`batch_size = 1`), each prompt took ~1.2 hours.
+- **Root cause:** Autoregressive decoding at `batch_size = 1` is memory-bandwidth bound (reading ~16 GB of weights per generated token for a single sequence). Generating 5 samples sequentially repeats that memory read 5× unnecessarily.
+- **Fix:**
+  1. Because `--resume` checkpointed `generations.parquet` after every prompt, all 45 samples were preserved cleanly with zero lost work.
+  2. Upgraded `scripts/02_generate_stage1.py` to generate all remaining samples for a prompt in a single batched `model.generate(..., num_return_sequences=k)` call (with automatic OOM fallback to smaller batch sizes), yielding ~3–4× higher throughput on `GPU T4 x2` without changing `N = 5` or `MAX_NEW_TOKENS = 8192`.
+- **Lesson learned:** When sampling `N > 1` draws per prompt from an LLM on memory-bandwidth-limited GPUs (T4), always batch via `num_return_sequences` with OOM fallback and per-prompt `--resume` checkpointing.
+
 ---
 
 ## Template for New Entries
