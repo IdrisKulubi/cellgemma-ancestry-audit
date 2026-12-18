@@ -13,6 +13,25 @@ log and the first thing people omit.
 
 ---
 
+## 2026-12-18 — Work Package 2 interim 5-arm evaluation (CD14_Mono, Folds 0 & 1): F003
+
+**Goal.** Extract the second Kaggle GPU run (`results (10).zip`), evaluate all 5 preregistered arms (`A`, `A0`, `B`, `B0`, and out-of-fold retrained `C`) on CPU, and generate Holm-corrected contrasts via `04_report.py`.
+
+**Done.**
+- Extracted `generations.parquet` from `results/stage1_cache/results (10).zip`: **80 Stage 1 samples** (`8` paired `CD14_Mono` runs × 2 priors × 5 samples across 2 complete donor-disjoint folds: Folds 0 & 1; 0/98 prompts excluded).
+- Ran `scripts/run_cd14_five_arms.py` (strict `check_no_donor_leak`, training Arm C `[32, 32, 32]` decoder out-of-fold on 60K–70K gene entries per fold in ~20s on CPU) and `scripts/04_report.py`.
+- Fixed two minor issues in `04_report.py`: removed optional `tabulate` dependency (pure-Python Markdown table renderer) and handled 0-byte `dropped_cell_types.csv` (`EmptyDataError` when 0 cell types are dropped).
+- Recorded interim 5-arm results in `findings/F003_five_arm_cd14_interim.md` and `results/tables/{arm_summary.csv,contrasts.csv,report.md}`.
+
+**Learned.**
+- Uncalibrated Western `dong` decoder catastrophically inflates MSE on African `CD14_Mono`: `NSR = −3.28` (`A`) and `−3.60` (`B`). Swapping the prior alone (`B`) actually degrades `Precision@50` (`0.120` vs `0.158` in `A`, Holm $p = 0.043$).
+- Retraining the tiny `[32, 32, 32]` Stage 2 decoder (`Arm C`) decisively fixes this: `C − B` gives `NSR +3.62` (Holm $p < 0.0001$, flipping to `+0.0176 > 0`), `Precision@50 +0.140` (Holm $p < 0.0001$), `sign_accuracy +0.013` (Holm $p < 0.0001$), and jumps 5-seed `rank_stability` 5× (`0.151 → 0.753`).
+- Primary `pearson_delta` `A − A0` (+0.110, raw $p = 0.018$, Holm $p = 0.054$) is `"no resolution"` at $n = 8$; resuming Kaggle for Folds 2–4 (`CD14_Mono`), `CD4_T`, and `Dong` (`H4`) will resolve it cleanly.
+
+**Next.** Commit `F003_five_arm_cd14_interim.md`, `run_cd14_five_arms.py`, `04_report.py`, and `LOG.md`; upload the 80-sample `generations.parquet` to Kaggle Dataset and resume for Folds 2–4 + `CD4_T` + `Dong`.
+
+---
+
 ## 2026-12-10 — Work Package 1 (`01_baseline_audit.py`) completed: F001
 
 **Goal.** Download Burkina Faso (`GSE273781`/`GSE273785` + Zenodo `14719257`), OneK1K (`dde06e0f-ab3b-46be-96a2-a8082383c4a1`), and MSigDB Hallmark (`h.all.v2024.1.Hs.symbols.gmt`), build `data/burkina/burkina_pbmc.h5ad`, and run `scripts/01_baseline_audit.py`.

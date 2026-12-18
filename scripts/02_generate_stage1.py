@@ -27,6 +27,7 @@ import argparse
 import hashlib
 import json
 import sys
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -79,6 +80,8 @@ def main() -> int:
     ap.add_argument("--prompts", required=True, help="Input prompts .parquet or .jsonl file")
     ap.add_argument("--out-dir", default=str(DEFAULT_OUT))
     ap.add_argument("--n-samples", type=int, default=config.N_SAMPLES_PER_PROMPT)
+    ap.add_argument("--max-new-tokens", type=int, default=config.MAX_NEW_TOKENS)
+    ap.add_argument("--max-hours", type=float, default=None, help="Stop cleanly before exceeding this wall-clock limit")
     ap.add_argument("--resume", action="store_true", help="Skip (run_id, prior_type, fold, sample_idx) already cached")
     args = ap.parse_args()
 
@@ -133,7 +136,11 @@ def main() -> int:
     eot = tok.convert_tokens_to_ids("<turn|>")
 
     records = list(existing_rows)
+    t0 = time.monotonic()
     for row in valid_df.to_dict(orient="records"):
+        if args.max_hours is not None and (time.monotonic() - t0) / 3600.0 >= args.max_hours:
+            print(f"Reached --max-hours {args.max_hours:.2f}h safety limit; stopping cleanly.", flush=True)
+            break
         pending_s = [
             s
             for s in range(args.n_samples)
@@ -158,7 +165,7 @@ def main() -> int:
                 with torch.no_grad():
                     out_ids = model.generate(
                         **inputs,
-                        max_new_tokens=config.MAX_NEW_TOKENS,
+                        max_new_tokens=args.max_new_tokens,
                         do_sample=True,
                         temperature=config.TEMPERATURE,
                         num_return_sequences=len(chunk_s),
