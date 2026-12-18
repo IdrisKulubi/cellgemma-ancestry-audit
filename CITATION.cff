@@ -1,11 +1,15 @@
 cff-version: 1.2.0
-title: "cellgemma-ancestry-audit"
-message: "If you use this work, please cite it."
+title: "Prior Mismatch and Decoder Miscalibration in Single-Cell Perturbation Foundation Models on African-Ancestry Cohorts: A Preregistered Audit of CellGemma"
+message: "If you use this audit, CLI, or calibrated AfriDecoder checkpoint, please cite it."
 type: software
 authors:
   - family-names: Kulubi
     given-names: Idris
-repository-code: "https://github.com/YOURUSERNAME/cellgemma-ancestry-audit"
+repository-code: "https://github.com/IdrisKulubi/cellgemma-ancestry-audit"
+doi: "10.5281/zenodo.25400775"
+url: "https://zenodo.org/records/25400775"
+version: "1.0.0"
+date-released: "2026-12-19"
 abstract: >-
   A preregistered audit of Google's CellGemma asking whether the model adds predictive
   signal over its own mean-shift prior, and whether the answer depends on donor ancestry.

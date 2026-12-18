@@ -16,3 +16,17 @@ env/
 .DS_Store
 .pytest_cache/
 *.egg-info/
+
+# Local manuscript drafts, builds, and internal working notes (published via Zenodo / HF)
+docs/manuscript_biorxiv.*
+docs/MANUSCRIPT_DRAFT.md
+docs/afri_pbmc_malaria_MODEL_CARD.md
+docs/design.md
+scripts/build_manuscript_*.py
+scripts/make_opengraph_banner.py
+scripts/run_cd14_five_arms.py
+CHALLENGES.md
+findings/F003_five_arm_cd14_interim.md
+findings/TEMPLATE.md
+findings/README.md
+tests/
