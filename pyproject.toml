@@ -11,6 +11,9 @@ requires-python = ">=3.10"
 license = "MIT"
 authors = [{name = "Idris Kulubi"}]
 
+[project.scripts]
+afriperturb = "cellgemma_audit.cli:main"
+
 [tool.setuptools.packages.find]
 where = ["src"]
 

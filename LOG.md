@@ -13,6 +13,20 @@ log and the first thing people omit.
 
 ---
 
+## 2026-12-18 — Publication figures, Work Package 4 (`afriperturb` CLI + HF card), NI-only F001 check, & manuscript draft
+
+**Goal.** Finish all CPU deliverables: 300 DPI publication figures (`05_make_figures.py`), `afriperturb` CLI + Hugging Face Model Card for `afri_pbmc_malaria`, uninfected-only (`NI`) sensitivity check on `F001`, and manuscript draft.
+
+**Done.**
+- Built `scripts/05_make_figures.py` and rendered `docs/figures/{fig1_baseline_divergence,fig2_prior_only_bars,fig3_five_arm_rescue}.png` (300 DPI), visually verified and embedded in `README.md`.
+- Implemented `decoder.load_local_decoder()`, `src/cellgemma_audit/cli.py` (`afriperturb` CLI in `pyproject.toml`), `docs/afri_pbmc_malaria_MODEL_CARD.md` (+ `results/decoders/afri_pbmc_malaria/README.md`), and `tests/test_cli_and_export.py`. All 54 unit tests pass (`pytest -q`).
+- Ran uninfected-only (`NI`, 39 children vs. 981 OneK1K) sensitivity check (`results/baseline_audit_ni/`, 3m0s): reproduces pooled `F001` almost identically (`CD14_Mono` Jaccard `0.539`, `TNFA_SIGNALING_VIA_NFKB` `+0.527`, `INTERFERON_GAMMA_RESPONSE` `+0.219`, `OXIDATIVE_PHOSPHORYLATION` `−0.085`, all Holm $p < 10^{-11}$), ruling out acute parasitemia as the driver.
+- Drafted complete submission-ready manuscript in `docs/MANUSCRIPT_DRAFT.md`.
+
+**Next.** Commit and push all final deliverables to GitHub (and optionally upload `results/decoders/afri_pbmc_malaria/` to Hugging Face Hub).
+
+---
+
 ## 2026-12-18 — Work Package 2 complete (5-fold `CD14_Mono`, 3-fold `CD4_T`, Western `Dong` probe, `AfriDecoder` exported): F004
 
 **Goal.** Complete all 5 folds of `CD14_Mono`, add `CD4_T` and Western `Dong` (`H4`) within a ≤ 4.5-hour Kaggle run, evaluate all 5 arms, and export the trained `AfriDecoder` checkpoint.
