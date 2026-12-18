@@ -13,6 +13,25 @@ log and the first thing people omit.
 
 ---
 
+## 2026-12-18 — Work Package 2 complete (5-fold `CD14_Mono`, 3-fold `CD4_T`, Western `Dong` probe, `AfriDecoder` exported): F004
+
+**Goal.** Complete all 5 folds of `CD14_Mono`, add `CD4_T` and Western `Dong` (`H4`) within a ≤ 4.5-hour Kaggle run, evaluate all 5 arms, and export the trained `AfriDecoder` checkpoint.
+
+**Done.**
+- Added `--max-new-tokens 2048` and `--max-hours 4.5` safety cap to `scripts/02_generate_stage1.py` and ran `prompts_fast_5h.parquet` on Kaggle `GPU T4 x2`, bringing the Stage 1 cache to **145 samples** (`CD14_Mono` all 5 folds, n=11; `CD4_T` 3 folds, n=3; Western `Dong` `IFNg` probe, n=1; 0 excluded prompts).
+- Ran `scripts/run_full_five_arms.py` and `scripts/04_report.py` across all 14 paired African runs + the Western `Dong` probe, and exported `results/decoders/afri_pbmc_malaria/` (`config.json`, `model.safetensors`, `mean_delta_global.json`).
+- **Key verdicts (`findings/F004_full_five_arm_and_h4.md`):**
+  - **H1 (`A − A0`):** Supported on primary `pearson_delta` (`+0.0788`, Holm $p = 0.0216$) and `precision_at_50` (`+0.0754`, Holm $p = 0.0016$), while Western decoder magnitudes blow up MSE (`NSR = −2.2739`, Holm $p < 0.0001$).
+  - **H2 (`B − A`):** Swapping the prior alone degrades `precision_at_50` (`−0.0289`, Holm $p = 0.0190$) and leaves `NSR = −2.4234`.
+  - **H3 (`C − B`):** Retraining `AfriDecoder` decisively rescues `NSR` (`+2.4397`, Holm $p < 0.0001$, flipping to `+0.0162 > 0`), `precision_at_50` (`+0.1446`, Holm $p < 0.0001$), `sign_accuracy` (`+0.0075`, Holm $p = 0.0018$), and 5-seed `rank_stability` (`0.1686 → 0.7658`).
+  - **H4 (exploratory `Dong` probe):** Western `Dong` (`IFNg`) gets `A − A0 = +0.2474` Pearson Δ (`0.412 → 0.659`), `Precision@50 = 0.600`, `NSR = +0.357`, `rank_stability = 0.632` — sharply outperforming African PBMCs on every metric.
+
+**Broke.** `safetensors.torch.save_file` failed on aliased `bn0.*` / `mlp.0.*` tensors in DeepMind's `ExpressionDecoder`. Fixed by cloning tensors on save (`C14` in `CHALLENGES.md`).
+
+**Next.** Verify `AfriDecoder` round-trip loading + `pytest`, optionally generate publication figures (`results/figures/`) and run the uninfected-only (`NI`) sensitivity check on `F001`, then push final release to GitHub.
+
+---
+
 ## 2026-12-18 — Work Package 2 interim 5-arm evaluation (CD14_Mono, Folds 0 & 1): F003
 
 **Goal.** Extract the second Kaggle GPU run (`results (10).zip`), evaluate all 5 preregistered arms (`A`, `A0`, `B`, `B0`, and out-of-fold retrained `C`) on CPU, and generate Holm-corrected contrasts via `04_report.py`.

@@ -59,8 +59,11 @@ This project reports whichever of these it finds. That commitment is the point o
 
 ## Status
 
-Nothing has been run yet. See [`LOG.md`](LOG.md) for the running record and
-[`findings/`](findings/) for results as they land.
+**Gate 0, Work Package 1, and Work Package 2 are complete** at pinned revision `6212145e0131d3744171739ea5232afc6aaa7c76`. See [`LOG.md`](LOG.md) for the running record, [`CHALLENGES.md`](CHALLENGES.md) for engineering lessons learned, and [`findings/`](findings/) for full preregistered results:
+
+- **[`F001_baseline_divergence.md`](findings/F001_baseline_divergence.md)** — Platform-matched 10x Chromium 3' baseline audit (126 Burkina Faso vs. 981 OneK1K donors, 1.26M PBMCs): strong myeloid/innate `Source:` top-1,000 drift (`CD14_Mono` Jaccard `0.535`, `DC` `0.451`, `gdT` `0.520`), elevated `TNFA_SIGNALING_VIA_NFKB` (`+0.543`) and `INTERFERON_GAMMA_RESPONSE` (`+0.223`), and suppressed `OXIDATIVE_PHOSPHORYLATION` (`−0.090`).
+- **[`F002_prior_only_bars.md`](findings/F002_prior_only_bars.md)** — Prior-only CPU bars (`A0` vs. `B0`, 302 runs across 8 lineages): fold-isolated African prior beats the shipped Western `dong` prior by `+0.0925` Pearson Δ and 3.5× Top-50 DEG Precision@50 (`0.060 → 0.208`).
+- **[`F004_full_five_arm_and_h4.md`](findings/F004_full_five_arm_and_h4.md)** — Full five-arm evaluation (5-fold `CD14_Mono` + 3-fold `CD4_T`, n = 14 paired runs + Western `Dong` probe): **H1 supported** on Pearson Δ (`+0.0788`, Holm $p = 0.0216$) while uncalibrated Western decoders blow up MSE (`NSR = −2.27`); prior-only swapping (**H2**) fails without decoder retraining; **H3 (`AfriDecoder`, Arm C)** rescues NSR (`+2.44`, Holm $p < 0.0001$), doubles Precision@50 (`+0.145`, Holm $p < 0.0001$), improves sign accuracy (`+0.008`, Holm $p = 0.0018$), and boosts 5-seed rank stability 4.5× (`0.169 → 0.766`).
 
 ## Repository layout
 

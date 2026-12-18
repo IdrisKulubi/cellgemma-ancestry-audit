@@ -99,6 +99,17 @@ Newest entries are added at the bottom of each phase (or in new phases as we pro
   2. Upgraded `scripts/02_generate_stage1.py` to generate all remaining samples for a prompt in a single batched `model.generate(..., num_return_sequences=k)` call (with automatic OOM fallback to smaller batch sizes), yielding ~3–4× higher throughput on `GPU T4 x2` without changing `N = 5` or `MAX_NEW_TOKENS = 8192`.
 - **Lesson learned:** When sampling `N > 1` draws per prompt from an LLM on memory-bandwidth-limited GPUs (T4), always batch via `num_return_sequences` with OOM fallback and per-prompt `--resume` checkpointing.
 
+### C13 — Kaggle weekly GPU quota exhaustion → 4.5-hour hard-capped fast run
+- **Challenge:** After Gate 0 and two 12-hour Kaggle sessions, only 17 hours of weekly GPU quota remained, while 82 prompts were still uncached.
+- **Fix:** Added `--max-new-tokens` and `--max-hours` (wall-clock safety cutoff between prompts) to `scripts/02_generate_stage1.py`, built a focused 18-prompt subset (`prompts_fast_5h.parquet`: `CD14_Mono` Folds 2–4 + `CD4_T` Folds 0–2 + `Dong` `H4` probes), and ran with `--max-new-tokens 2048 --max-hours 4.5 --resume`. Completed 65 additional samples cleanly within 4.5 hours (145 total cached samples), completing all 5 folds of `CD14_Mono` + 3 folds of `CD4_T` + a Western `Dong` probe.
+- **Lesson learned:** Always add an explicit `--max-hours` wall-clock guard to cloud GPU scripts so runs terminate cleanly, zip outputs, and protect remaining GPU quota.
+
+### C14 — `safetensors` shared-tensor error on DeepMind's `ExpressionDecoder`
+- **Challenge:** Exporting the trained Arm C `AfriDecoder` via `safetensors.torch.save_file(model.state_dict(), ...)` raised `RuntimeError: Some tensors share memory: [{'bn0.weight', 'mlp.0.weight'}, ...]`.
+- **Root cause:** DeepMind's verbatim `ExpressionDecoder` assigns `self.bn0 = nn.BatchNorm1d(...)` and also inserts `self.bn0` as `self.mlp[0]`, so `bn0.*` and `mlp.0.*` alias the same underlying tensor storage.
+- **Fix:** Cloned tensors on export (`{k: v.detach().cpu().clone() for k, v in model.state_dict().items()}`) in `scripts/run_full_five_arms.py` so both keys are preserved identically for `safetensors.torch.load_file()` / `decoder.load_decoder()`. Also removed the optional `tabulate` dependency from `scripts/04_report.py` and handled 0-byte `dropped_cell_types.csv` (`EmptyDataError`).
+- **Lesson learned:** Whenever saving PyTorch modules with aliased submodules to `safetensors`, clone state-dict tensors (or use `save_model`) and verify round-trip loading immediately.
+
 ---
 
 ## Template for New Entries
