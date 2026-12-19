@@ -17,12 +17,12 @@
 </p>
 
 <p align="center">
-  <a href="#-key-findings">Key Findings</a> &bull;
-  <a href="#-five-arm-experimental-design">Five-Arm Design</a> &bull;
-  <a href="#-quickstart--afriperturb-cli">Quickstart &amp; CLI</a> &bull;
-  <a href="#-reproduce-the-audit">Reproduce</a> &bull;
-  <a href="#-artifacts--documentation">Artifacts</a> &bull;
-  <a href="#-citation">Citation</a>
+  <a href="#key-findings">Key Findings</a> &bull;
+  <a href="#five-arm-experimental-design">Five-Arm Design</a> &bull;
+  <a href="#quickstart--afriperturb-cli">Quickstart &amp; CLI</a> &bull;
+  <a href="#reproduce-the-audit">Reproduce</a> &bull;
+  <a href="#artifacts--documentation">Artifacts</a> &bull;
+  <a href="#citation">Citation</a>
 </p>
 
 </div>
